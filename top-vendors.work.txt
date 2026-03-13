@@ -1,0 +1,69 @@
+FEATURE: Top Vendors Page
+==========================
+
+Feature implementada
+---------------------
+Página /proveedores que muestra los 10 principales "proveedores" (descripciones
+únicas de gastos) ordenados por monto total acumulado (mayor a menor).
+
+Archivos creados
+-----------------
+- app/proveedores/page.tsx  [NUEVO]
+  Página principal del ranking de proveedores.
+
+Archivos modificados
+---------------------
+- components/Navigation.tsx
+  Se agregó el enlace "Top Proveedores" con ícono Store al array navLinks
+  (tanto en el nav de escritorio como en el nav móvil inferior).
+
+Detalles de implementación
+---------------------------
+- Componente cliente ("use client") siguiendo el patrón del proyecto.
+- Consume `useExpenses()` para obtener `expenses` e `isLoaded`.
+- Lógica de agrupación: cada valor único de `expense.description.trim()` se trata
+  como un proveedor/comercio. Se agrupa calculando total acumulado y conteo.
+- Calcula `vendorStats` con `useMemo` para evitar recómputos innecesarios.
+- Ordena por total descendente y limita a los top 10.
+- Calcula `barWidth` como porcentaje relativo al proveedor #1 (100%).
+- Muestra: rank (#N), nombre del proveedor (truncado si es largo), barra de
+  progreso en indigo-500, monto total, número de compras y promedio por compra.
+- Estado de carga con spinner idéntico al de app/page.tsx.
+- Estado vacío cuando no hay gastos registrados.
+- Íconos de lucide-react (Store), ya incluido en las dependencias.
+
+Dependencias agregadas
+-----------------------
+Ninguna. Se reutilizaron las dependencias existentes:
+- lucide-react (Store ya disponible en lucide-react ^0.400.0)
+- @/hooks/useExpenses
+- @/lib/utils (formatCurrency)
+
+Nota sobre "proveedores"
+-------------------------
+La app no tiene un campo dedicado para proveedor/comercio. Se usa el campo
+`description` como proxy de proveedor. Esto es una aproximación: si el usuario
+escribe descripciones variadas para el mismo comercio (ej. "McDonald's" vs
+"mcdonalds") aparecerán como proveedores distintos.
+
+Validación / build
+-------------------
+Build de Next.js 14.2.5 completado con éxito (exit code 0):
+  ○ /proveedores  3.67 kB   98.4 kB First Load JS
+  ✓ Compiled successfully
+  ✓ Generating static pages (7/7)
+Sin errores de TypeScript ni de webpack.
+
+Notas de integración
+---------------------
+- Worktree: /home/wil/expense-tracker-top-vendors
+- Branch:   feature/top-vendors
+- Para integrar a main: `git merge feature/top-vendors`
+- La ruta /proveedores es nueva, no existe en main, sin conflicto de rutas.
+
+Posibles conflictos al hacer merge
+------------------------------------
+- components/Navigation.tsx: este archivo también es modificado por la feature
+  top-expense-categories (agrega /categorias). Si se hace merge de ambas features,
+  habrá un conflicto de merge en Navigation.tsx que debe resolverse manualmente
+  combinando ambos enlaces nuevos en el array navLinks.
