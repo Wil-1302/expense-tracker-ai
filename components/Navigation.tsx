@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, List, PlusCircle, TrendingDown } from 'lucide-react';
+import { LayoutDashboard, List, PlusCircle, TrendingDown, Lightbulb } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navLinks = [
   { href: '/', label: 'Panel', icon: LayoutDashboard },
   { href: '/gastos', label: 'Mis Gastos', icon: List },
   { href: '/agregar', label: 'Agregar', icon: PlusCircle },
+  { href: '/insights', label: 'Insights', icon: Lightbulb },
 ];
 
 export default function Navigation() {
