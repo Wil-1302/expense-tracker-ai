@@ -283,3 +283,9 @@ When multiple solutions exist:
 1. Explain advantages
 2. Explain disadvantages
 3. Recommend the best option
+
+## Reglas para documentación
+- Toda documentación debe redactarse en español, salvo términos técnicos necesarios.
+- Antes de crear nuevos documentos, revisar `README.md`, `docs/` y archivos relacionados para seguir el estilo del proyecto.
+- La documentación para usuarios debe ser simple, paso a paso, e incluir placeholders de capturas si no existen imágenes reales.
+- La documentación técnica debe enlazar a la guía de usuario correspondiente, y viceversa.

@@ -1,0 +1,189 @@
+SMART CATEGORIZATION — RESUMEN DE IMPLEMENTACIÓN
+==================================================
+Fecha: 2026-03-12
+Estado: Completado y verificado
+
+──────────────────────────────────────────────────
+1. RESUMEN DE LO IMPLEMENTADO
+──────────────────────────────────────────────────
+
+Sistema híbrido de sugerencia automática de categoría para gastos, compuesto por:
+
+A) Motor de reglas estático
+   - Diccionario de ~200 palabras clave para el mercado mexicano
+   - 50 reglas de frases compuestas (prioridad alta)
+   - Funciona desde el primer gasto, sin datos de usuario
+
+B) Clasificador Naive Bayes personal
+   - Se activa automáticamente cuando el usuario acumula ≥15 correcciones
+   - Entrenamiento incremental: aprende con cada corrección del usuario
+   - Implementado en TypeScript puro, sin dependencias externas
+   - Suavizado de Laplace (α=1) para evitar probabilidades cero
+
+C) Combinación híbrida
+   - Con <50 correcciones: reglas (60%) + modelo (40%)
+   - Con ≥50 correcciones: reglas (40%) + modelo (60%)
+   - Umbral de confianza: 0.65 (no se muestra sugerencia por debajo)
+
+D) UX integrado en ExpenseForm
+   - Debounce de 300ms sobre el campo descripción
+   - Badge verde "✨ Sugerido automáticamente" (confianza ≥ 0.82)
+   - Badge gris "~ Sugerencia" (confianza 0.65-0.81)
+   - Borde verde del selector cuando la confianza es alta
+   - Sin interferencia en modo edición (render inicial ignorado)
+   - Refuerzo del modelo cuando el usuario acepta la sugerencia
+   - Registro de corrección cuando el usuario cambia la categoría sugerida
+
+E) Persistencia 100% local (localStorage)
+   - Modelo: 'gastos_cat_model_v1'
+   - Correcciones: 'gastos_cat_corrections_v1' (máx 500)
+   - Ningún dato sale del dispositivo
+
+──────────────────────────────────────────────────
+2. ARCHIVOS CREADOS
+──────────────────────────────────────────────────
+
+lib/categorizationRules.ts
+  - PHRASE_RULES: 50 frases compuestas con prioridad
+  - KEYWORD_RULES: ~200 keywords para mercado MX
+  - Categorías: Comida, Transporte, Facturas, Entretenimiento, Compras, Otro
+  - Cubre: Walmart, Soriana, Oxxo, Uber, Didi, CFE, Telmex, Netflix, Amazon, etc.
+
+lib/categorization.ts
+  - normalizeText(): minúsculas + sin acentos + sin especiales
+  - extractTokens(): split + filtro de stopwords + mínimo 2 chars
+  - applyRules(): frases primero, luego keywords con votación
+  - createEmptyModel(): modelo Naive Bayes vacío
+  - trainModel(): entrenamiento incremental (inmutable)
+  - classify(): Naive Bayes multinomial con log-probabilidades
+  - softmaxConfidence(): convierte log-scores a probabilidad [0,1]
+  - suggestCategory(): orquesta todo, devuelve Suggestion | null
+
+lib/categorizationStorage.ts
+  - loadModel() / saveModel() / resetModel()
+  - loadCorrections() / appendCorrection()
+  - Type guard isValidModel() contra datos corruptos
+  - Patrón idéntico a lib/storage.ts (try/catch, SSR guard)
+
+hooks/useCategorization.ts
+  - useCategorization(): hook React con modelo en useRef
+  - suggestCategory(description): Suggestion | null
+  - recordCorrection(desc, suggested, corrected): void
+  - reinforceCategory(desc, category): void
+  - Carga modelo desde localStorage al montar
+
+──────────────────────────────────────────────────
+3. ARCHIVOS MODIFICADOS
+──────────────────────────────────────────────────
+
+lib/types.ts
+  - Añadido: interface Suggestion { category, confidence, source }
+  - Añadido: interface Correction { description, normalizedTokens, suggestedCategory, correctedCategory, timestamp }
+  - Añadido: interface NaiveBayesModel { version, tokenCounts, docCounts, totalDocs, updatedAt }
+
+components/ExpenseForm.tsx
+  - Añadido: useRef (debounce + isFirstRender)
+  - Añadido: useState<Suggestion | null> (activeSuggestion)
+  - Añadido: watch('description') y watch('category')
+  - Añadido: setValue (para auto-completar categoría)
+  - Añadido: useEffect con debounce 300ms sobre descripción
+  - Añadido: useEffect para detección de corrección manual
+  - Añadido: lógica de refuerzo en handleFormSubmit
+  - Añadido: badge visual bajo el selector de categoría
+  - Añadido: borde verde en selector cuando confianza es alta
+  - Preservado: toda la lógica original del formulario sin cambios
+
+──────────────────────────────────────────────────
+4. DEPENDENCIAS AÑADIDAS
+──────────────────────────────────────────────────
+
+NINGUNA.
+
+El sistema está implementado en TypeScript puro usando únicamente:
+- APIs nativas del browser (localStorage, Set, Map, Math)
+- React hooks existentes (useState, useEffect, useRef, useCallback)
+- Módulos del propio proyecto (@/lib/types, @/lib/constants)
+
+Impacto en bundle: ~0 KB de dependencias externas adicionales.
+
+──────────────────────────────────────────────────
+5. VALIDACIÓN Y TESTING
+──────────────────────────────────────────────────
+
+Build: ✓ EXITOSO
+  npm run build → "Compiled successfully" + "Generating static pages (6/6)"
+  Sin errores TypeScript. Sin errores webpack.
+
+Lint: ✓ LIMPIO
+  npm run lint → "No ESLint warnings or errors"
+
+Verificación de tamaño de páginas (build output):
+  /agregar   784 B   124 kB First Load JS   (era 784 B / 121 kB antes)
+  /editar    1.32 kB 125 kB First Load JS   (era 1.32 kB / 121 kB antes)
+  Incremento: ~3 KB por la lógica de categorización en ExpenseForm
+
+Pruebas manuales recomendadas en el navegador:
+  □ Escribir "uber" → categoría cambia a Transporte + badge verde
+  □ Escribir "uber eats" → categoría cambia a Comida (frase tiene prioridad)
+  □ Escribir "netflix" → categoría cambia a Facturas + badge verde
+  □ Escribir "xyz123" → sin badge, sin cambio de categoría
+  □ Escribir "x" (< 3 chars) → sin badge
+  □ OXXO (mayúsculas) → categoría Comida (normalización funciona)
+  □ Cambiar categoría sugerida manualmente → badge desaparece
+  □ Verificar localStorage: Application → gastos_cat_corrections_v1
+  □ En /editar/[id] → categoría existente NO se sobrescribe al cargar
+  □ Borrar descripción → badge desaparece
+
+──────────────────────────────────────────────────
+6. NOTAS DE INTEGRACIÓN
+──────────────────────────────────────────────────
+
+- El sistema es completamente transparente para los consumidores de ExpenseForm:
+  las Props no cambiaron (defaultValues?, onSubmit, isEditing?)
+
+- app/agregar/page.tsx y app/editar/[id]/page.tsx NO requieren cambios.
+
+- El modelo en useRef no provoca re-renders adicionales en el formulario.
+  Solo el badge (useState) causa re-renders, y solo cuando cambia la sugerencia.
+
+- El debounce de 300ms asegura que el motor no se ejecuta en cada tecla.
+  Pruebas de tipeo rápido no generan carga perceptible.
+
+- En modo edición (isEditing=true):
+  El isFirstRender.current=true previene sugerencias en el mount inicial.
+  Si el usuario modifica la descripción, las sugerencias sí se activan.
+
+- Compatibilidad con SSR de Next.js:
+  Todos los accesos a localStorage están protegidos por
+  typeof window === 'undefined' y envueltos en try/catch.
+
+──────────────────────────────────────────────────
+7. LIMITACIONES CONOCIDAS
+──────────────────────────────────────────────────
+
+a) El diccionario es estático y no se actualiza automáticamente.
+   Si el mercado cambia (nuevas apps, nuevas marcas), hay que actualizar
+   lib/categorizationRules.ts manualmente.
+
+b) El modelo Naive Bayes no persiste cross-device.
+   Si el usuario usa la app en otro navegador/dispositivo, empieza de cero.
+   (Limitación inherente al diseño localStorage-only).
+
+c) Descripciones muy cortas o genéricas no generan sugerencias.
+   "pago", "compra", "otro" son demasiado ambiguas. Esto es intencional:
+   mejor no sugerir que sugerir mal.
+
+d) El campo amount no se usa actualmente como señal de categorización.
+   Podría añadirse en una fase futura (ej: montos > $2000 → Facturas).
+
+e) La marca "modelStats" en useCategorization no es reactiva.
+   Si se quiere mostrar "el modelo ha aprendido X correcciones" en la UI,
+   habría que mover el modelo de useRef a useState.
+
+f) No hay UI de administración del modelo.
+   Para resetear el modelo, el usuario tendría que borrar manualmente
+   las claves de localStorage. Una futura página /configuracion lo haría.
+
+g) Los weights de combinación (60%/40%) son constantes.
+   En una implementación más avanzada podrían ajustarse dinámicamente
+   según la precisión histórica de cada fuente.

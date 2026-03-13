@@ -1,0 +1,62 @@
+FEATURE: Top Expense Categories Page
+=====================================
+
+Feature implementada
+---------------------
+Página /categorias que muestra las categorías de gasto ordenadas por monto total acumulado (mayor a menor).
+
+Archivos creados
+-----------------
+- app/categorias/page.tsx  [NUEVO]
+  Página principal del ranking de categorías.
+
+Archivos modificados
+---------------------
+- components/Navigation.tsx
+  Se agregó el enlace "Top Categorías" con ícono BarChart2 al array navLinks
+  (tanto en el nav de escritorio como en el nav móvil inferior, ya que
+  ambos iteran sobre el mismo array).
+
+Detalles de implementación
+---------------------------
+- Componente cliente ("use client") siguiendo el patrón del proyecto.
+- Consume `useExpenses()` para obtener `analytics.categoryData` (ya calculado
+  en el hook) y `expenses` (para contar cuántos gastos hay por categoría).
+- Calcula `categoryStats` con `useMemo` para evitar recómputos innecesarios.
+- Muestra: rank (#N), emoji, nombre de categoría, barra de progreso proporcional,
+  monto total formateado en MXN, porcentaje del total y conteo de gastos.
+- Estado de carga con spinner idéntico al de app/page.tsx.
+- Estado vacío cuando no hay gastos registrados.
+- Footer con el total acumulado general (fondo indigo-50).
+- Íconos de lucide-react (BarChart2), ya incluido en las dependencias.
+
+Dependencias agregadas
+-----------------------
+Ninguna. Se reutilizaron las dependencias existentes:
+- lucide-react (BarChart2 ya disponible)
+- @/hooks/useExpenses
+- @/lib/utils (formatCurrency)
+- @/lib/types (Category)
+- @/lib/constants (CATEGORY_MAP)
+
+Validación / build
+-------------------
+Build de Next.js 14.2.5 completado con éxito (exit code 0):
+  ○ /categorias   3.55 kB   98.3 kB First Load JS
+  ✓ Compiled successfully
+  ✓ Generating static pages (7/7)
+Sin errores de TypeScript ni de webpack.
+
+Notas de integración
+---------------------
+- Worktree: /home/wil/expense-tracker-top-expense-categories
+- Branch:   feature/top-expense-categories
+- Para integrar a main: `git merge feature/top-expense-categories`
+- La ruta /categorias es nueva, no existe en main, sin conflicto de rutas.
+
+Posibles conflictos al hacer merge
+------------------------------------
+- components/Navigation.tsx: este archivo también es modificado por la feature
+  top-vendors (agrega /proveedores). Si se hace merge de ambas features,
+  habrá un conflicto de merge en Navigation.tsx que debe resolverse manualmente
+  combinando ambos enlaces nuevos en el array navLinks.
